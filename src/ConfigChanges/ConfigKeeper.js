@@ -23,14 +23,14 @@ const ConfigFile = require('./ConfigFile');
 * Used to load and store config files to avoid re-parsing and writing them out
 * multiple times.
 *
-* The config files are referred to by a fake path constructed as
-* project_dir/platform/file
-* where file is the name used for the file in config munges.
+* Resolve each target only once, but share a single mutable ConfigFile across
+* all targets that resolve to the same path.
 ******************************************************************************/
 class ConfigKeeper {
     constructor (project_dir, plugins_dir) {
         this.project_dir = project_dir;
         this.plugins_dir = plugins_dir;
+        this._targets = new Map();
         this._cache = new Map();
     }
 
@@ -41,15 +41,17 @@ class ConfigKeeper {
             file = 'res/xml/config.xml';
         }
 
-        const fake_path = path.join(project_dir, platform, file);
-
-        if (!this._cache.has(fake_path)) {
-            // File was not cached, need to load.
-            const config_file = new ConfigFile(project_dir, platform, file);
-            this._cache.set(fake_path, config_file);
+        const target = path.join(project_dir, platform, file);
+        if (!this._targets.has(target)) {
+            const filepath = ConfigFile.resolveConfigFilePath(project_dir, platform, file);
+            const key = path.resolve(filepath);
+            if (!this._cache.has(key)) {
+                this._cache.set(key, new ConfigFile(project_dir, platform, file, filepath));
+            }
+            this._targets.set(target, this._cache.get(key));
         }
 
-        return this._cache.get(fake_path);
+        return this._targets.get(target);
     }
 
     save_all () {
