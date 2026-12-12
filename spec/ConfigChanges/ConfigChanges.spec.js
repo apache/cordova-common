@@ -437,6 +437,35 @@ describe('config-changes module', function () {
                     expect(activity.attrib['android:label']).toEqual('@string/app_name');
                 });
 
+                const shortPath = 'AndroidManifest.xml';
+                const fullPath = 'app/src/main/AndroidManifest.xml';
+                for (const [editPath, target] of [[shortPath, fullPath], [fullPath, shortPath]]) {
+                    it(`should keep edits to ${editPath} when adding children to ${target}`, function () {
+                        const manifest = path.join(temp, fullPath);
+                        fs.mkdirSync(path.dirname(manifest), { recursive: true });
+                        fs.renameSync(path.join(temp, shortPath), manifest);
+
+                        const config = path.join(temp, 'config.xml');
+                        fs.writeFileSync(config, `
+                            <widget xmlns:android="http://schemas.android.com/apk/res/android">
+                                <edit-config file="${editPath}" target="/manifest/application" mode="merge">
+                                    <application android:label="Custom" />
+                                </edit-config>
+                                <config-file target="${target}" parent="/manifest">
+                                    <uses-feature android:name="android.hardware.touchscreen" />
+                                </config-file>
+                            </widget>`);
+
+                        const platformJson = PlatformJson.load(plugins_dir, 'android');
+                        const munger = new configChanges.PlatformMunger('android', temp, platformJson);
+                        munger.add_config_changes(new ConfigParser(config), true).save_all();
+
+                        const doc = xml_helpers.parseElementtreeSync(manifest);
+                        expect(doc.find('./application').attrib['android:label']).toBe('Custom');
+                        expect(doc.find('./uses-feature[@android:name="android.hardware.touchscreen"]')).toBeTruthy();
+                    });
+                }
+
                 // testing the "after" attribute of the <config-file> tag in config.xml
                 it('should append new children to XML document tree in the correct order', function () {
                     const configfile_cfg = new ConfigParser(configfile_xml);

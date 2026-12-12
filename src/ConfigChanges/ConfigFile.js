@@ -45,18 +45,17 @@ const xcodeprojMap = new Map();
 * overrides in platform handlers.
 ******************************************************************************/
 class ConfigFile {
-    constructor (project_dir, platform, file_tag) {
+    constructor (project_dir, platform, file_tag, filepath) {
         this.project_dir = project_dir;
         this.platform = platform;
         this.file_tag = file_tag;
         this.is_changed = false;
 
-        this.load();
+        this.load(filepath);
     }
 
-    load () {
-        // config file may be in a place not exactly specified in the target
-        const filepath = this.filepath = resolveConfigFilePath(this.project_dir, this.platform, this.file_tag);
+    load (filepath = resolveConfigFilePath(this.project_dir, this.platform, this.file_tag)) {
+        this.filepath = filepath;
 
         if (!filepath || !fs.existsSync(filepath)) {
             this.exists = false;
