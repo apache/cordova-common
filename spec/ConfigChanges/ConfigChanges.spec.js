@@ -447,6 +447,35 @@ describe('config-changes module', function () {
                     expect(am_file.indexOf('android:name="zoo"')).toBeLessThan(am_file.indexOf('android:name="com.foo.Bar"'));
                 });
 
+                it('should retain independent plugin references when preparing the same config-file again', function () {
+                    const platformJson = PlatformJson.load(plugins_dir, 'android');
+                    const munger = new configChanges.PlatformMunger('android', temp, platformJson);
+                    const project = new ConfigParser(configfile_xml);
+                    const shared = '<meta-data android:name="zoo" android:value="@string/kangaroo" />';
+                    fs.writeFileSync(path.join(plugins_dir, 'plugin.xml'), `
+                        <plugin id="test.shared" version="1.0.0" xmlns:android="http://schemas.android.com/apk/res/android">
+                            <config-file target="AndroidManifest.xml" parent="/manifest/application">
+                                ${shared}
+                                <service android:name="test.Service" />
+                            </config-file>
+                        </plugin>`);
+                    const plugin = new PluginInfo(plugins_dir);
+                    const changes = platformJson.root.config_munge;
+                    const count = () => get_munge_change(changes, 'AndroidManifest.xml', '/manifest/application', shared).count;
+
+                    munger.add_plugin_changes(plugin, {}, true, true);
+                    munger.add_config_changes(project, true);
+                    munger.add_config_changes(project, true).save_all();
+                    expect(count()).toBe(2);
+                    const manifest = () => xml_helpers.parseElementtreeSync(path.join(temp, 'AndroidManifest.xml'));
+                    expect(manifest().findall('./application/service[@android:name="test.Service"]').length).toBe(1);
+
+                    munger.remove_plugin_changes(plugin, true).save_all();
+                    expect(count()).toBe(1);
+                    expect(manifest().findall('./application/meta-data[@android:name="zoo"]').length).toBe(1);
+                    expect(manifest().findall('./application/service[@android:name="test.Service"]').length).toBe(0);
+                });
+
                 it('should throw error for conflicting plugin config munge with config.xml config munge', function () {
                     install_plugin(editconfigplugin_two);
 
@@ -460,6 +489,27 @@ describe('config-changes module', function () {
             });
 
             describe('of plist config files', function () {
+                it('should count a project config-file once across prepares and reloads', function () {
+                    fs.cpSync(ios_config_xml, temp, { recursive: true });
+                    const projectFile = path.join(temp, 'project.xml');
+                    fs.writeFileSync(projectFile, `
+                        <widget><platform name="ios">
+                            <config-file target="*-Info.plist" parent="UIFileSharingEnabled"><true /></config-file>
+                        </platform></widget>`);
+
+                    for (let i = 0; i < 3; i++) {
+                        const platformJson = PlatformJson.load(plugins_dir, 'ios');
+                        const munger = new configChanges.PlatformMunger('ios', temp, platformJson);
+                        munger.reapply_global_munge();
+                        munger.add_config_changes(new ConfigParser(projectFile), true).save_all();
+                    }
+
+                    const changes = PlatformJson.load(plugins_dir, 'ios').root.config_munge;
+                    expect(get_munge_change(changes, '*-Info.plist', 'UIFileSharingEnabled', '<true />').count).toBe(1);
+                    const plist = fs.readFileSync(path.join(temp, 'SampleApp', 'SampleApp-Info.plist'), 'utf8');
+                    expect(plist).toMatch(/<key>UIFileSharingEnabled<\/key>\s*<true\s*\/>/);
+                });
+
                 it('Test 023 : should write empty string nodes with no whitespace', function () {
                     fs.cpSync(ios_config_xml, temp, { recursive: true });
                     install_plugin(varplugin);
