@@ -20,6 +20,7 @@
  * @typedef {Object} MungeElement
  * @property {String} xml
  * @property {Number} count
+ * @property {Number} [configCount] portion of count owned by config.xml <config-file> entries
  * @property {import('elementtree').Attributes} [oldAttrib]
  *
  * @property {'merge' | 'overwrite' | 'remove'} [mode] edit-config only
@@ -132,12 +133,28 @@ function getElements ({ files }, [fileName, selector], opts = { create: false })
  *
  * @param {Munge} base
  * @param {Munge} munge
+ * @param {Boolean} [fromConfig] whether munge is the project's config.xml
  * @return {Munge} A munge object containing values that exist in munge but not
  * in base.
  */
-exports.increment_munge = (base, munge) => {
-    return mungeItems(base, munge, exports.deep_add);
+exports.increment_munge = (base, munge, fromConfig = false) => {
+    return mungeItems(base, munge, fromConfig ? addConfigChange : exports.deep_add);
 };
+
+function addConfigChange (base, entry) {
+    const [, , element] = entry;
+    const added = exports.deep_add(base, entry);
+
+    // Prepare replays config.xml, unlike a plugin install. Replace just the
+    // project's previous contribution, keeping any shared plugin references.
+    if (!element.mode) {
+        const stored = added ? element : exports.deep_find(base, entry);
+        stored.count -= stored.configCount || 0;
+        stored.configCount = element.count;
+    }
+
+    return added;
+}
 
 /**
  * Update the base munge object as

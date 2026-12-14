@@ -148,14 +148,13 @@ class PlatformMunger {
 
         // Add config.xml edit-config and config-file munges
         const config_munge = this.generate_config_xml_munge(config, changes, 'config.xml');
-        this._munge_helper(config_munge, { should_increment });
+        this._munge_helper(config_munge, { should_increment, fromConfig: true });
 
-        // Move to installed/dependent_plugins
         return this;
     }
 
     /** @private */
-    _munge_helper (config_munge, { should_increment = true, remove = false } = {}) {
+    _munge_helper (config_munge, { should_increment = true, remove = false, fromConfig = false } = {}) {
         // global munge looks at all changes to config files
         // TODO: The should_increment param is only used by cordova-cli and is going away soon.
         // If should_increment is set to false, avoid modifying the global_munge (use clone)
@@ -166,7 +165,7 @@ class PlatformMunger {
 
         const method = remove ? 'decrement_munge' : 'increment_munge';
         const munge = should_increment
-            ? mungeutil[method](global_munge, config_munge)
+            ? mungeutil[method](global_munge, config_munge, fromConfig)
             : config_munge;
 
         for (const file in munge.files) {
