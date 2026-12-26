@@ -273,6 +273,7 @@ class PlatformMunger {
             if (!resolveEditTarget) return;
 
             const selector = Object.keys(changesBySelector).find(parent =>
+                changesBySelector[parent].length > 0 &&
                 resolveEditTarget === xml_helpers.resolveParent(targetFile.data, parent)
             );
             if (selector) return registerConflict(file, selector);
