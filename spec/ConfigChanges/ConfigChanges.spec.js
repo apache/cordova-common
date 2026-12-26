@@ -344,6 +344,21 @@ describe('config-changes module', function () {
                     expect(spy.calls.argsFor(1)[2]).toEqual('/manifest/application/activity[@android:name=\'ChildApp\']');
                 });
 
+                it('should reapply edit-config when a plugin is removed and installed again', function () {
+                    const plugin = new PluginInfo(editconfigplugin);
+                    const json = PlatformJson.load(plugins_dir, 'android');
+                    const munger = new configChanges.PlatformMunger('android', temp, json, pluginInfoProvider);
+                    const readManifest = () => fs.readFileSync(path.join(temp, 'AndroidManifest.xml'), 'utf8');
+
+                    munger.add_plugin_changes(plugin, {}, true).save_all();
+                    const installedManifest = readManifest();
+                    munger.remove_plugin_changes(plugin, true).save_all();
+                    expect(readManifest()).not.toEqual(installedManifest);
+
+                    munger.add_plugin_changes(plugin, {}, true).save_all();
+                    expect(readManifest()).toEqual(installedManifest);
+                });
+
                 it('Test 022 : should not install plugin when there are edit-config conflicts', function () {
                     install_plugin(editconfigplugin);
                     install_plugin(editconfigplugin_two);
